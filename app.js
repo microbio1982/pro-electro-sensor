@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 let view='home',demo=false,actx;
-const BG={home:'1000023391',mag:'1000023389',lux:'1000023394',mic:'1000023390',lvl:'1000023395'};
+const BG={home:'1000023391',mag:'1000023389',lux:'1000023394',mic:'1000023390',lvl:'1000023395',rep:'1000023391'};
 const vib=p=>navigator.vibrate&&navigator.vibrate(p);
 const audio=()=>{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();return actx};
 function beep(f=880,d=.12){const c=audio(),o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.value=.15;o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+d)}
@@ -10,7 +10,7 @@ function say(el,text,cls=''){const e=$(el);e.textContent=text;e.className=(e.cla
 
 /* Navegación */
 function go(v){view=v;$$('.view').forEach(s=>s.classList.toggle('on',s.id===v));
- $('#bg').style.setProperty('--img',`url(assets/${BG[v]}.jpg)`);scrollTo(0,0);vib(0);
+ $('#bg').style.setProperty('--img',`url(assets/${BG[v]}.jpg)`);scrollTo(0,0);vib(0);resetHold();lux=micLast=lvlLast=null;hist=[];shown=0;if(v==='rep')render();
  if(v!=='lux')stopCam(); if(v!=='mic')stopMic();
  if(v==='mag')startMag(); if(v==='lux')startLux(); if(v==='lvl')startMotion()}
 $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
@@ -42,15 +42,23 @@ function magTick(){
   if($('#geiger').checked&&level>.03&&t-lastBuzz>700-600*level){vib(25);lastBuzz=t}}
  say('#magAlert',txt,cls);
  if(demo)say('#magSt','DEMOSTRACIÓN (simulado)','bad');else if(v===null)say('#magSt','SIN SENSOR','bad');else if($('#magSt').textContent.startsWith('SIN')||$('#magSt').textContent.startsWith('DEMO'))say('#magSt','Magnetómetro activo','ok');
- const g=$('#magGauge').getContext('2d'),a=x=>Math.PI*(.85+1.3*Math.min(x,400)/400);
- g.clearRect(0,0,600,380);g.lineWidth=28;
+ magCol=col}
+let shown=0,magCol='#888',acc=0;
+function hd(id){const c=$(id),r=devicePixelRatio||1,H=+(c.dataset.h||(c.dataset.h=c.height)),w=Math.round(c.clientWidth*r),h=Math.round(c.clientWidth*H/600*r);
+ if(w&&(c.width!==w||c.height!==h)){c.width=w;c.height=h}const g=c.getContext('2d');g.setTransform(c.width/600,0,0,c.height/H,0,0);return g}
+function magDraw(dt){const v=hist.length?hist[hist.length-1]:null;shown+=((v||0)-shown)*(1-Math.exp(-dt/90));
+ const g=hd('#magGauge'),a=x=>Math.PI*(.85+1.3*Math.min(x,400)/400);g.clearRect(0,0,600,380);g.lineWidth=28;
  [[0,130,'#00E676'],[130,290,'#FFCC00'],[290,400,'#ff2d2d']].forEach(([p,q,c])=>{g.strokeStyle=c;g.beginPath();g.arc(300,230,190,a(p),a(q));g.stroke()});
- if(v!==null){g.lineWidth=8;g.strokeStyle='#fff';g.beginPath();g.moveTo(300+130*Math.cos(a(v)),230+130*Math.sin(a(v)));g.lineTo(300+180*Math.cos(a(v)),230+180*Math.sin(a(v)));g.stroke()}
- g.fillStyle=col;g.textAlign='center';g.font='bold 100px sans-serif';g.fillText(v===null?'---':v.toFixed(1),300,260);g.font='40px sans-serif';g.fillText('µT',300,315);
- const h=$('#magHist').getContext('2d'),top=Math.max(50,...hist.map(x=>x||0));h.clearRect(0,0,600,200);h.lineWidth=4;
- hist.forEach((x,i)=>{if(x===null||!i||hist[i-1]===null)return;h.strokeStyle=hist[i-1]>th*2&&x<hist[i-1]*.3?'#ff2d2d':'#FFCC00';h.beginPath();h.moveTo((i-1)*4,195-hist[i-1]/top*190);h.lineTo(i*4,195-x/top*190);h.stroke()})}
+ g.textAlign='center';g.fillStyle='#ddd';g.font='bold 22px sans-serif';for(let i=0;i<=400;i+=50)g.fillText(i,300+148*Math.cos(a(i)),238+148*Math.sin(a(i)));
+ if(v!==null){const t=a(shown);g.lineWidth=7;g.strokeStyle='#FF6600';g.beginPath();g.moveTo(300+105*Math.cos(t),230+105*Math.sin(t));g.lineTo(300+182*Math.cos(t),230+182*Math.sin(t));g.stroke()}
+ g.fillStyle=magCol;g.font='bold 76px sans-serif';g.fillText(v===null?'---':shown.toFixed(1),300,255);g.font='34px sans-serif';g.fillText('µT',300,305);
+ const c=hd('#magHist'),top=Math.max(50,...hist.map(x=>x||0)),th=60/$('#magSens').value,off=acc/60;c.clearRect(0,0,600,200);
+ c.strokeStyle='#333';c.lineWidth=1;for(let y=5;y<200;y+=38){c.beginPath();c.moveTo(0,y);c.lineTo(600,y);c.stroke()}
+ c.lineWidth=3;hist.forEach((x,i)=>{const p=hist[i-1];if(x===null||p==null)return;const X=600-(hist.length-1-i+off)*4;c.strokeStyle=p>th*2&&x<p*.3?'#ff2d2d':'#FFCC00';c.beginPath();c.moveTo(X-4,195-p/top*190);c.lineTo(X,195-x/top*190);c.stroke()});
+ c.fillStyle='#aaa';c.font='18px sans-serif';c.fillText(Math.round(top)+' µT',6,22)}
 
 /* Luxómetro */
+let lvlLux='';
 let als,alsLux=null,stream,camBusy=false,hold=false,lux=null,req=500,stats={n:0,sum:0,max:0,min:Infinity};
 const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
 $('#luxK').value=store.get('k',1);const showK=()=>$('#kTxt').textContent='×'+(+$('#luxK').value).toFixed(2);showK();
@@ -75,9 +83,9 @@ function luxTick(){if(hold)return;const k=+$('#luxK').value;let v=null,src='SIN 
  const ok=v>=req,est=src.startsWith('EST')||demo;
  say('#luxLvl',(v<req?'BAJO: faltan '+Math.ceil(req-v)+' lx':v>Math.max(req*3,1000)&&req>20?'EXCESIVO':'ÓPTIMO')+(ok?' · supera el mínimo':'')+(est?' (no válido como dictamen)':''),ok?'ok':'bad');
  stats.n++;stats.sum+=v;stats.max=Math.max(stats.max,v);stats.min=Math.min(stats.min,v);
+ lvlLux=`${Math.round(v)} lx · Área ${$('#areas .on').textContent} (NOM-025) · ${ok?'supera':'NO alcanza'} el mínimo · ${src}`;
  $('#luxStats').textContent=`Promedio ${Math.round(stats.sum/stats.n)} · Máximo ${Math.round(stats.max)} · Mínimo ${Math.round(stats.min)} lx`}
 pick('#areas',d=>req=+d.r);
-$('#luxHold').onclick=e=>{hold=!hold;e.target.classList.toggle('on',hold);e.target.textContent=hold?'Lectura congelada: tocar para seguir':'Congelar Lectura (Hold)'};
 $('#luxSave').onclick=()=>{if(lux===null){say('#luxLvl','No hay lectura para guardar','bad');return}
  const log=store.get('log',[]);log.push([new Date().toLocaleString('es-MX'),Math.round(lux),req,$('#luxSt').textContent,Math.round(stats.sum/stats.n),Math.round(stats.max),Math.round(stats.min)]);store.set('log',log);
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufefffecha,lux,minimo_requerido,fuente,promedio,max,min\n'+log.map(r=>r.map(x=>`"${x}"`).join(',')).join('\n')],{type:'text/csv'}));a.download='reporte-lux.csv';a.click()};
@@ -100,7 +108,7 @@ function micTick(){const n=4096,hz=(actx?actx.sampleRate:48000)/8192;let db=null
   let e=0,p=0;t.forEach(x=>{e+=x*x;p=Math.max(p,Math.abs(x))});const rms=Math.sqrt(e/t.length);db=Math.max(0,20*Math.log10(rms||1e-6)+100);
   const s=+$('#micSens').value;crack=p/(rms||1)>14-s&&p>.2/s}
  $('#db').textContent=db===null?'--':db.toFixed(1);
- const g=$('#spec').getContext('2d');g.clearRect(0,0,600,300);
+ const g=hd('#spec');g.clearRect(0,0,600,300);
  const top=micMode==='brk'?16000:micMode==='mot'?2000:1000;
  const draw=(d,c)=>{g.strokeStyle=c;g.lineWidth=3;g.beginPath();for(let x=0;x<600;x++){const a=Math.floor(x/600*top/hz),b=Math.max(a+1,Math.floor((x+1)/600*top/hz));let m=-140;for(let i=a;i<b;i++)m=Math.max(m,d[i]);g.lineTo(x,Math.min(299,Math.max(0,(-20-m)*3)))}g.stroke()};
  ref&&draw(ref,'#4dd0e1');spec&&draw(spec,'#FFCC00');
@@ -110,7 +118,9 @@ function micTick(){const n=4096,hz=(actx?actx.sampleRate:48000)/8192;let db=null
  hum=Math.max(0,Math.min(100,(Math.max(at(60),at(120))+100)*1.5));$('#hum').value=hum;
  let txt=micMode==='brk'?(crack?'⚠️ Chasquido agudo: revisar posible falso contacto':'Sin chasquidos en este momento'):(hum>100-$('#micSens').value*7?'⚠️ Zumbido 60/120 Hz alto: compara con un equipo sano':'Zumbido bajo');
  if(ref){let d=0,m=Math.floor(top/hz);for(let i=2;i<m;i++)d+=Math.max(0,spec[i]-ref[i]);txt+=` · Exceso vs. referencia: ${(d/(m-2)).toFixed(1)} dB`}
- say('#micAlert',txt,txt.startsWith('⚠')?'bad':'');if(txt.startsWith('⚠')&&crack)vib(100)}
+ say('#micAlert',txt,txt.startsWith('⚠')?'bad':'');if(txt.startsWith('⚠')&&crack&&Date.now()-lastCrack>600){vib(100);lastCrack=Date.now()}
+ micLast=db===null?null:`${db.toFixed(1)} dB relativos · zumbido ${Math.round(hum)}/100 · ${$('#micModes .on').textContent} · ${txt}`}
+let micLast=null,lastCrack=0;
 
 /* Nivel */
 let motion=null,motionT=0,tare={x:0,y:0},pipe=false,frozen=false,target=0,wasOk=false;
@@ -121,17 +131,18 @@ const angles=()=>{const{x,y,z}=motion,d=180/Math.PI;return{x:Math.atan2(x,Math.h
 const current=()=>demo?{x:3*Math.sin(Date.now()/1500),y:2*Math.cos(Date.now()/1900)}:motion&&Date.now()-motionT<1000?angles():null;
 $('#zero').onclick=()=>{const c=current();if(c&&!demo){tare=c;vib(60)}};$('#unzero').onclick=()=>tare={x:0,y:0};
 $('#pipe').onclick=e=>{pipe=!pipe;e.target.classList.toggle('on',pipe)};
-$('#hold').onclick=e=>{frozen=!frozen;e.target.classList.toggle('on',frozen)};
 pick('#presets',d=>{target=+d.a;wasOk=false});
-function lvlTick(){if(frozen)return;const c=current();
+let sm=null,lvlLast=null;
+function lvlTick(dt){if(frozen)return;let c=current();if(c){const k=1-Math.exp(-dt/80);sm=sm?{x:sm.x+(c.x-sm.x)*k,y:sm.y+(c.y-sm.y)*k}:c;c=sm}else{sm=null;lvlLast=null}
  say('#lvlSt',demo?'DEMOSTRACIÓN (simulado)':c?(pipe?'Conduit: apoya el canto LARGO sobre el tubo':'Nivel: apoya la espalda del teléfono'):'SIN SENSOR',c&&!demo?'ok':'bad');
  if(!c){$('#ang').textContent='--.-°';$('#slope').textContent='Pendiente --%';$('#xy').textContent='X -- · Y --';$('#bubble').getContext('2d').clearRect(0,0,600,600);return}
  const x=c.x-tare.x,y=c.y-tare.y,a=pipe?Math.abs(y):Math.min(90,Math.hypot(x,y)),ok=Math.abs(a-target)<=.5;
  $('#ang').textContent=a.toFixed(1)+'°';$('#ang').style.color=ok?'#00E676':'#FFCC00';
  say('#slope',a>=89?'Pendiente: vertical':`Pendiente ${(Math.tan(a*Math.PI/180)*100).toFixed(1)}%`,ok?'ok':'');
  $('#xy').textContent=`X ${x.toFixed(1)}° · Y ${y.toFixed(1)}°`;
+ lvlLast=`Ángulo ${a.toFixed(1)}° · ${$('#slope').textContent} · X ${x.toFixed(1)}° Y ${y.toFixed(1)}° · ${pipe?'Modo conduit':'Modo nivel'}`;
  if(ok&&!wasOk){vib(60);$('#beepOn').checked&&beep()}wasOk=ok;
- const g=$('#bubble').getContext('2d'),col=ok?'#00E676':'#FFCC00',cl=v=>Math.max(-240,Math.min(240,v*16));
+ const g=hd('#bubble'),col=ok?'#00E676':'#FFCC00',cl=v=>Math.max(-240,Math.min(240,v*16));
  g.clearRect(0,0,600,600);g.strokeStyle=col;g.lineWidth=8;g.beginPath();g.arc(300,300,285,0,7);g.stroke();g.beginPath();g.arc(300,300,55,0,7);g.moveTo(20,300);g.lineTo(580,300);g.moveTo(300,20);g.lineTo(300,580);g.stroke();
  g.fillStyle=col;g.beginPath();g.arc(300+cl(x),300+(pipe?0:-cl(y)),45,0,7);g.fill()}
 
@@ -157,8 +168,54 @@ $$('[data-perm]').forEach(b=>b.onclick=async()=>{const p=b.dataset.perm;
   else{const s=await navigator.mediaDevices.getUserMedia(p==='mic'?{audio:true}:{video:true});s.getTracks().forEach(t=>t.stop());perms[p]=true}}catch(e){b.textContent='Denegado o no disponible: '+e.name}
  setTimeout(report,500)});
 $('#close').onclick=()=>$('#dlg').close();$('#checkBtn').onclick=check;
-$('#demoBtn').onclick=e=>{demo=!demo;$('#demoBar').hidden=!demo;e.target.textContent='Modo Demostración: '+(demo?'ENCENDIDO':'apagado');resetStats();hist=[];hold=frozen=false;spec=ref=null;$('#luxHold').classList.remove('on');$('#hold').classList.remove('on');$('#luxHold').textContent='Congelar Lectura (Hold)';$('#ref').textContent='Grabar Referencia / Comparar'};
-setInterval(()=>{if(view==='mag')magTick();if(view==='lux')luxTick();if(view==='mic')micTick();if(view==='lvl')lvlTick()},60);
+$('#demoBtn').onclick=e=>{demo=!demo;$('#demoBar').hidden=!demo;e.target.textContent='Modo Demostración: '+(demo?'ENCENDIDO':'apagado');resetStats();hist=[];resetHold();spec=ref=null;$('#ref').textContent='Grabar Referencia / Comparar'};
+const held={lux:false,mic:false,lvl:false},HB={lux:'#luxHold',mic:'#micHold',lvl:'#hold'};
+function setHold(k,v){held[k]=v;if(k==='lux')hold=v;if(k==='lvl')frozen=v;const b=$(HB[k]);b.textContent=v?'▶ Reanudar':'⏸ Pausar (HOLD)';b.classList.toggle('on',v);$('#'+k).classList.toggle('held',v)}
+function resetHold(){for(const k in held)setHold(k,false)}
+for(const k in HB)$(HB[k]).onclick=()=>setHold(k,!held[k]);
+let prev=performance.now(),slow=0;
+function frame(now){const dt=Math.min(100,now-prev);prev=now;
+ if(view==='mag'){acc+=dt;while(acc>=60){magTick();acc-=60}magDraw(dt)}
+ if(view==='lux'){slow+=dt;if(slow>=100){luxTick();slow=0}}
+ if(view==='mic'&&!held.mic)micTick();
+ if(view==='lvl')lvlTick(dt);
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+
+/* Reporte */
+let pending=null;
+const items=()=>store.get('rep',[]);
+function reading(){let r=null,t='Nota';
+ if(view==='mag'){t='Campo magnético';const v=hist[hist.length-1];if(v!=null)r=`${v.toFixed(1)} µT · ${$('#magModes .on').textContent} · ${$('#magAlert').textContent}`}
+ if(view==='lux'){t='Iluminación';if(lux!==null)r=lvlLux}
+ if(view==='mic'){t='Audio';r=micLast}
+ if(view==='lvl'){t='Nivel';r=lvlLast}
+ return{tool:t,value:r?(demo?'[SIMULADO - DEMOSTRACIÓN] ':'')+r:'',date:new Date().toLocaleString('es-MX')}}
+$$('.add').forEach(b=>b.onclick=()=>{pending=reading();$('#snap').textContent=pending.value||'Sin lectura: escribe una nota de falla';$('#client').value=store.get('client','');$('#note').value='';$('#rdlg').showModal()});
+$('#rcancel').onclick=()=>$('#rdlg').close();
+$('#rsave').onclick=()=>{const note=$('#note').value.trim(),client=$('#client').value.trim();
+ if(!pending.value&&!note){$('#snap').textContent='Escribe una nota antes de guardar';return}
+ if(!store.set('rep',[...items(),{...pending,client,note}])){$('#snap').textContent='No se pudo guardar: memoria del navegador bloqueada o llena';return}
+ store.set('client',client);$('#rdlg').close();vib(60);if(view==='rep')render()};
+const NOTE='Lecturas orientativas tomadas con un teléfono, sin calibración certificada. No constituyen dictamen NOM-025 ni confirman ausencia de tensión.';
+function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+function render(){const s=$('#sheet');s.textContent='';el('h3','PRO-ELECTRO SENSOR · Reporte de diagnóstico eléctrico',s);el('p','Emitido: '+new Date().toLocaleString('es-MX'),s);
+ const l=items();if(!l.length)el('p','Sin registros. Usa "Agregar al Reporte" en cualquier herramienta.',s);
+ l.forEach((r,i)=>{const d=el('div','',s);el('b',`${i+1}. ${r.tool} · ${r.date}`,d);if(r.client)el('p','Cliente / zona: '+r.client,d);if(r.value)el('p',r.value,d);if(r.note)el('p','Nota: '+r.note,d)});
+ el('small',NOTE,s);el('p','Técnico y firma: ______________________',s)}
+const asText=()=>['PRO-ELECTRO SENSOR - REPORTE DE DIAGNÓSTICO','Emitido: '+new Date().toLocaleString('es-MX'),'',...items().map((r,i)=>[`${i+1}. ${r.tool} - ${r.date}`,r.client&&'Cliente/zona: '+r.client,r.value,r.note&&'Nota: '+r.note,''].filter(x=>x!==''&&x!==undefined).join('\n')+'\n'),NOTE].join('\n');
+function download(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([asText()],{type:'text/plain;charset=utf-8'}));a.download='reporte-diagnostico.txt';a.click()}
+$('#txt').onclick=download;$('#print').onclick=()=>{render();print()};
+$('#share').onclick=async()=>{if(navigator.share)try{await navigator.share({title:'Reporte de diagnóstico',text:asText()})}catch(e){if(e.name!=='AbortError')download()}else download()};
+let armed=0;$('#wipe').onclick=()=>{if(Date.now()-armed>4000){armed=Date.now();say('#repSt','Toca de nuevo para borrar todo','bad');return}store.set('rep',[]);armed=0;render();say('#repSt','Reporte borrado','ok')};
+
+/* Actualización */
+$('#update').onclick=async()=>{const m=$('#upSt');m.textContent='Buscando…';
+ try{const F=['./','index.html','styles.css','app.js','manifest.json','sw.js'];
+  for(const f of F){const r=await fetch(f,{cache:'reload'});if(!r.ok)throw 0}
+  for(const k of await caches.keys())if(k.startsWith('pes-'))await caches.delete(k);
+  const reg=await navigator.serviceWorker.getRegistration();if(reg)await reg.unregister();location.reload()}
+ catch{m.textContent='Sin conexión: se conserva la versión instalada'}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopCam();stopMic()}else if(view==='lux')startLux()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(!store.get('seen',false)){store.set('seen',true);check()}
