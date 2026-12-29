@@ -190,24 +190,55 @@ function reading(){let r=null,t='Nota';
  if(view==='lux'){t='Iluminación';if(lux!==null)r=lvlLux}
  if(view==='mic'){t='Audio';r=micLast}
  if(view==='lvl'){t='Nivel';r=lvlLast}
- return{tool:t,value:r?(demo?'[SIMULADO - DEMOSTRACIÓN] ':'')+r:'',date:new Date().toLocaleString('es-MX')}}
-$$('.add').forEach(b=>b.onclick=()=>{pending=reading();$('#snap').textContent=pending.value||'Sin lectura: escribe una nota de falla';$('#client').value=store.get('client','');$('#note').value='';$('#rdlg').showModal()});
+ let sev='info';
+ if(r){if(view==='mag'){const x=$('#magAlert').textContent;sev=x.includes('Posible falla')?'bad':/^(CAMPO VARIABLE|METAL)/.test(x)?'warn':'info'}
+  if(view==='lux'){const q=lux/req;sev=q>=1?'ok':q>=.8?'warn':'bad'}
+  if(view==='mic')sev=r.includes('Chasquido agudo')?'bad':r.includes('⚠')?'warn':'ok';
+  if(view==='lvl')sev=$('#slope').classList.contains('ok')?'ok':'warn'}
+ return{sev,demo,tool:t,value:r?(demo?'[SIMULADO - DEMOSTRACIÓN] ':'')+r:'',date:new Date().toLocaleString('es-MX')}}
+$$('.add').forEach(b=>b.onclick=()=>{pending=reading();$('#snap').textContent=pending.value||'Sin lectura: escribe una nota de falla';$('#client').value=store.get('svc',{}).client||'';$('#note').value='';$('#sev').value='';$('#rdlg').showModal()});
 $('#rcancel').onclick=()=>$('#rdlg').close();
 $('#rsave').onclick=()=>{const note=$('#note').value.trim(),client=$('#client').value.trim();
  if(!pending.value&&!note){$('#snap').textContent='Escribe una nota antes de guardar';return}
- if(!store.set('rep',[...items(),{...pending,client,note}])){$('#snap').textContent='No se pudo guardar: memoria del navegador bloqueada o llena';return}
- store.set('client',client);$('#rdlg').close();vib(60);if(view==='rep')render()};
-const NOTE='Lecturas orientativas tomadas con un teléfono, sin calibración certificada. No constituyen dictamen NOM-025 ni confirman ausencia de tensión.';
-function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
-function render(){const s=$('#sheet');s.textContent='';el('h3','PRO-ELECTRO SENSOR · Reporte de diagnóstico eléctrico',s);el('p','Emitido: '+new Date().toLocaleString('es-MX'),s);
- const l=items();if(!l.length)el('p','Sin registros. Usa "Agregar al Reporte" en cualquier herramienta.',s);
- l.forEach((r,i)=>{const d=el('div','',s);el('b',`${i+1}. ${r.tool} · ${r.date}`,d);if(r.client)el('p','Cliente / zona: '+r.client,d);if(r.value)el('p',r.value,d);if(r.note)el('p','Nota: '+r.note,d)});
- el('small',NOTE,s);el('p','Técnico y firma: ______________________',s)}
-const asText=()=>['PRO-ELECTRO SENSOR - REPORTE DE DIAGNÓSTICO','Emitido: '+new Date().toLocaleString('es-MX'),'',...items().map((r,i)=>[`${i+1}. ${r.tool} - ${r.date}`,r.client&&'Cliente/zona: '+r.client,r.value,r.note&&'Nota: '+r.note,''].filter(x=>x!==''&&x!==undefined).join('\n')+'\n'),NOTE].join('\n');
-function download(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([asText()],{type:'text/plain;charset=utf-8'}));a.download='reporte-diagnostico.txt';a.click()}
-$('#txt').onclick=download;$('#print').onclick=()=>{render();print()};
-$('#share').onclick=async()=>{if(navigator.share)try{await navigator.share({title:'Reporte de diagnóstico',text:asText()})}catch(e){if(e.name!=='AbortError')download()}else download()};
-let armed=0;$('#wipe').onclick=()=>{if(Date.now()-armed>4000){armed=Date.now();say('#repSt','Toca de nuevo para borrar todo','bad');return}store.set('rep',[]);armed=0;render();say('#repSt','Reporte borrado','ok')};
+ if(!store.set('rep',[...items(),{...pending,sev:$('#sev').value||pending.sev,client,note}])){$('#snap').textContent='No se pudo guardar: memoria del navegador bloqueada o llena';return}
+ $('#rdlg').close();vib(60);if(view==='rep')render()};
+const NOTE='Lecturas orientativas tomadas con teléfono móvil sin calibración certificada. No constituyen dictamen NOM-025 ni sustituyen un probador de voltaje.';
+const SEV={ok:'OK',warn:'PRECAUCIÓN',bad:'REVISAR',info:'INFORMATIVO'};
+const sevOf=r=>SEV[r.sev]?r.sev:'info';
+function el(tag,text,parent,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.append(e);return e}
+function folio(){let f=store.get('folio','');if(f)return f;
+ const d=new Date(),day=''+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0'),c=store.get('count',{});
+ const n=c.day===day?c.n+1:1;store.set('count',{day,n});f=`PES-${day}-${String(n).padStart(2,'0')}`;store.set('folio',f);return f}
+function summary(){const l=items(),n=k=>l.filter(r=>sevOf(r)===k).length;
+ const key=n('bad')?'bad':n('warn')?'warn':n('ok')?'ok':'info';
+ return{l,alerts:n('bad')+n('warn'),key,state:key==='ok'?'SIN ALERTAS':key==='info'?'SIN EVALUAR':SEV[key]}}
+const data=()=>({...store.get('tech',{}),...store.get('svc',{})});
+$$('#sheet input').forEach(i=>i.oninput=()=>{const k=i.dataset.k,g=['client','equip'].includes(k)?'svc':'tech';if(!store.set(g,{...store.get(g,{}),[k]:i.value}))say('#repSt','No se pudo guardar en este teléfono','bad')});
+function render(){const s=summary(),d=data();$$('#sheet input').forEach(i=>i.value=d[i.dataset.k]||'');
+ $('#folio').textContent=`Folio ${folio()}\n${new Date().toLocaleString('es-MX')}`;
+ $('#demoMark').hidden=!s.l.some(r=>r.demo);$('#kT').textContent=s.l.length;$('#kA').textContent=s.alerts;$('#kS').textContent=s.state;$('#kSbox').className=s.key;
+ const t=$('#rows');t.textContent='';
+ s.l.forEach((r,i)=>{const tr=el('tr','',t);el('td',i+1,tr);el('td',r.tool,tr);const c=el('td',r.value||'Nota manual',tr);el('small',r.date,c);
+  el('span',SEV[sevOf(r)],el('td','',tr),'tag '+sevOf(r));el('td',[r.client&&'Zona: '+r.client,r.note].filter(Boolean).join(' · '),tr)});
+ if(!s.l.length)el('td','Sin mediciones registradas',el('tr','',t)).colSpan=5}
+function message(){const s=summary(),d=data(),line='━━━━━━━━━━━━━━';
+ const m=['*REPORTE DE DIAGNÓSTICO ELÉCTRICO*',`*Folio:* ${folio()}`,`*Fecha:* ${new Date().toLocaleString('es-MX')}`];
+ if(d.client)m.push(`*Cliente / Zona:* ${d.client}`);if(d.equip)m.push(`*Equipo / Ubicación:* ${d.equip}`);
+ m.push(line,`*Estado general:* ${s.state} · ${s.l.length} mediciones · ${s.alerts} alertas`,line);
+ s.l.forEach((r,i)=>{m.push(`*${i+1}. ${r.tool}* — *${SEV[sevOf(r)]}*`);if(r.value)m.push('• '+r.value);if(r.client&&r.client!==d.client)m.push('• Zona: '+r.client);if(r.note)m.push('• Nota: '+r.note);m.push('')});
+ m.push(line,`_${NOTE}_`);
+ const sign=[d.name,d.phone,d.mail].filter(Boolean);if(sign.length)m.push('','*Técnico responsable:*',...sign);
+ return m.join('\n')}
+function download(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([message()],{type:'text/plain;charset=utf-8'}));a.download=folio()+'.txt';a.click()}
+const ready=()=>items().length?true:(say('#repSt','Agrega al menos una medición','bad'),false);
+$('#txt').onclick=()=>ready()&&download();
+const title=document.title;addEventListener('afterprint',()=>document.title=title);
+$('#print').onclick=()=>{if(!ready())return;render();document.title=folio();print()};
+$('#wa').onclick=async()=>{if(!ready())return;const text=message();
+ if(!navigator.onLine&&navigator.share){try{await navigator.share({text})}catch{}return}
+ window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener')};
+$('#copy').onclick=async()=>{if(!ready())return;try{await navigator.clipboard.writeText(message());say('#repSt','Resumen copiado','ok')}catch{say('#repSt','No se pudo copiar: usa Exportar TXT','bad')}};
+let armed=0;$('#wipe').onclick=()=>{if(Date.now()-armed>4000){armed=Date.now();say('#repSt','Toca de nuevo para borrar mediciones y datos del servicio','bad');return}store.set('rep',[]);store.set('svc',{});store.set('folio','');armed=0;render();say('#repSt','Reporte borrado. Tus datos de técnico se conservan','ok')};
 
 /* Actualización */
 $('#update').onclick=async()=>{const m=$('#upSt');m.textContent='Buscando…';

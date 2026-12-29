@@ -19,7 +19,7 @@
 <button class="big" data-go="rep">Ver / Exportar Reporte</button>
 <button class="big" id="demoBtn">Modo Demostración: apagado</button>
 <button id="update" class="mini">Buscar Actualización / Limpiar Caché</button>
-<p id="upSt" class="mini-t">Versión 2</p>
+<p id="upSt" class="mini-t">Versión 3</p>
 </section>
 
 <section id="mag" class="view">
@@ -82,9 +82,22 @@
 <section id="rep" class="view">
 <header><button class="back">&lt; VOLVER</button><h2>Reporte de Diagnóstico</h2></header>
 <button class="big y add">＋ Agregar nota de falla</button>
-<article id="sheet"></article>
-<button class="big y" id="print">Imprimir / Guardar PDF</button>
-<button class="big" id="share">Compartir (WhatsApp)</button>
+<article id="sheet">
+<div class="mh"><img src="assets/icon-192.png" alt=""><h3>PRO-ELECTRO SENSOR — REPORTE DE DIAGNÓSTICO ELÉCTRICO</h3><p id="folio"></p></div>
+<p id="demoMark" hidden>INCLUYE DATOS SIMULADOS (DEMOSTRACIÓN): NO SON MEDICIONES</p>
+<div class="cols">
+<fieldset><legend>Técnico / Empresa</legend>
+<input data-k="name" placeholder="Nombre o empresa" autocomplete="off"><input data-k="phone" type="tel" placeholder="Teléfono / WhatsApp" autocomplete="off"><input data-k="mail" type="email" placeholder="Correo" autocomplete="off"></fieldset>
+<fieldset><legend>Datos del Servicio</legend>
+<input data-k="client" placeholder="Cliente / Zona" autocomplete="off"><input data-k="equip" placeholder="Equipo o ubicación revisada" autocomplete="off"></fieldset></div>
+<h4>Resumen ejecutivo</h4><div class="kpis"><div><b id="kT"></b>Total de mediciones</div><div><b id="kA"></b>Alertas detectadas</div><div id="kSbox"><b id="kS"></b>Estado general</div></div>
+<table><thead><tr><th>#</th><th>Módulo</th><th>Lectura principal</th><th>Condición</th><th>Notas</th></tr></thead><tbody id="rows"></tbody></table>
+<div class="end"><div class="signs"><p>Técnico Responsable</p><p>Conformidad del Cliente</p></div>
+<p class="legal">Lecturas orientativas tomadas con teléfono móvil sin calibración certificada. No constituyen dictamen NOM-025 ni sustituyen un probador de voltaje.</p></div>
+</article>
+<button class="big y" id="print">Exportar / Imprimir PDF</button>
+<button class="big wa" id="wa">Enviar por WhatsApp</button>
+<button class="big" id="copy">Copiar resumen</button>
 <button class="big" id="txt">Exportar TXT</button>
 <button class="big" id="wipe">Borrar reporte</button>
 <p class="status" id="repSt">Listo</p>
@@ -92,6 +105,7 @@
 
 <dialog id="rdlg"><h2>Agregar al Reporte</h2><p class="panel" id="snap"></p>
 <label>Cliente o zona (opcional)<input id="client" maxlength="80"></label>
+<label>Condición<select id="sev"><option value="">Automática</option><option value="ok">OK</option><option value="warn">PRECAUCIÓN</option><option value="bad">REVISAR</option></select></label>
 <label>Nota de falla<textarea id="note" rows="3" maxlength="500"></textarea></label>
 <button class="big y" id="rsave">Guardar</button><button class="big" id="rcancel">Cancelar</button></dialog>
 <dialog id="dlg"><h2>Revisión de sensores</h2><ul id="report"></ul>
